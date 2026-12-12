@@ -40,6 +40,11 @@ form?.addEventListener('submit', async event => {
   }
 })
 
+if (form?.dataset.endpoint.trim()) {
+  form.querySelector('button').disabled = false
+  form.querySelector('[role=status]').textContent = ''
+}
+
 function setupExhibition() {
 const exhibition = document.querySelector('[data-exhibition]')
 const frames = [...(exhibition?.querySelectorAll('[data-frame]') || [])]

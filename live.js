@@ -163,7 +163,8 @@
     let result
     try {
       const path = detail ? kind+'/'+id : 'index'
-      const response = await fetch(api+'/api/public/'+path,{credentials:'omit',signal:AbortSignal.timeout(15000)})
+      const read = () => fetch(api+'/api/public/'+path,{credentials:'omit',signal:AbortSignal.timeout(9000)})
+      const response = await read().catch(read)
       if (response.status===404 && detail) {
         messages[0].textContent = '这篇内容不存在或已撤下。'
         return
