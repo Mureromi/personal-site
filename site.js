@@ -40,6 +40,7 @@ form?.addEventListener('submit', async event => {
   }
 })
 
+function setupExhibition() {
 const exhibition = document.querySelector('[data-exhibition]')
 const frames = [...(exhibition?.querySelectorAll('[data-frame]') || [])]
 if (frames.length) {
@@ -89,3 +90,5 @@ if (frames.length) {
   }, {passive:true})
   show(current, false)
 }
+}
+setupExhibition()
