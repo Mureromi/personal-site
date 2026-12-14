@@ -20,15 +20,22 @@
     el.dateTime = value
     return el
   }
-  const imageUrl = photo => api + '/api/public/photo/' + photo.asset
+  const imageUrl = (photo, variant) => api + '/api/public/photo/' + photo.asset +
+    (photo.highRes && variant ? '/' + variant : '')
   function picture(photo, eager = false) {
+    const wrap = node('picture')
+    const source = node('source')
+    source.media = '(max-width: 800px)'
+    source.srcset = imageUrl(photo,'mobile')
     const image = node('img')
     image.crossOrigin = 'anonymous'
     image.alt = photo.alt
     image.loading = eager ? 'eager' : 'lazy'
     image.decoding = 'async'
+    // Attach the mobile source before assigning src so only the chosen file loads.
+    wrap.append(source,image)
     image.src = imageUrl(photo)
-    return image
+    return wrap
   }
   function markdown(html) {
     const el = node('div',null,'markdown')
@@ -61,15 +68,11 @@
     const first = slides[0]
     if (!first) return
     const frame = find('.hero figure')
-    const wrap = node('picture')
-    const source = node('source')
-    source.media = '(max-width: 800px)'
-    source.srcset = imageUrl(first)
-    const image = picture(first,true)
+    const wrap = picture(first,true)
+    const image = wrap.querySelector('img')
     image.id = 'cover'
     image.fetchPriority = 'high'
     image.style.setProperty('--cut',first.cut + '%')
-    wrap.append(source,image)
     const caption = node('figcaption')
     const label = node('span',null,'cover-caption')
     label.setAttribute('aria-live','polite')
@@ -88,8 +91,8 @@
       }
     }
     frame.replaceChildren(wrap,caption)
-    window.mureromiSlides = slides.map(photo=>({...photo,full:imageUrl(photo),mobile:imageUrl(photo)}))
-    for (const file of ['engine.js','cover.js']) {
+    window.mureromiSlides = slides.map(photo=>({...photo,full:imageUrl(photo),mobile:imageUrl(photo,'mobile')}))
+    for (const file of ['engine.js','cover.js?v=3']) {
       const script = node('script')
       script.async = false
       script.src = base + file
@@ -124,7 +127,7 @@
       frame.dataset.frame = ''
       frame.id = photo.slug
       frame.hidden = '#'+photo.slug !== selected
-      const open = link(imageUrl(photo))
+      const open = link(imageUrl(photo,'zoom'))
       open.setAttribute('aria-label','放大查看 '+photo.alt)
       open.append(picture(photo,!frame.hidden))
       const caption = node('figcaption')

@@ -46,11 +46,15 @@ if (form?.dataset.endpoint.trim()) {
 }
 
 function setupExhibition() {
-const exhibition = document.querySelector('[data-exhibition]')
-const frames = [...(exhibition?.querySelectorAll('[data-frame]') || [])]
-if (frames.length) {
+  const exhibition = document.querySelector('[data-exhibition]')
+  const frames = [...(exhibition?.querySelectorAll('[data-frame]') || [])]
+  if (!frames.length) return
   const controls = exhibition.querySelector('.exhibition-controls')
   const dialog = exhibition.querySelector('dialog')
+  const viewport = dialog.querySelector('.photo-viewport')
+  const zoom = dialog.querySelector('[data-zoom]')
+  const status = dialog.querySelector('[role=status]')
+  let pending
   let current = Math.max(0, frames.findIndex(frame => '#' + frame.id === location.hash))
   function show(index, update = true) {
     current = (index + frames.length) % frames.length
@@ -59,11 +63,61 @@ if (frames.length) {
     if (update) history.replaceState(null, '', '#' + frames[current].id)
     if (dialog.open) fillDialog()
   }
+  function setZoom(active, point) {
+    const image = viewport.querySelector('img')
+    const rect = image?.getBoundingClientRect()
+    viewport.classList.toggle('zoomed',active)
+    zoom.setAttribute('aria-pressed',String(active))
+    if (active && image) {
+      // Center the detail the visitor tapped, or the middle for keyboard users.
+      const x = point ? (point.clientX - rect.left) / rect.width : .5
+      const y = point ? (point.clientY - rect.top) / rect.height : .5
+      viewport.scrollLeft = x * image.clientWidth - viewport.clientWidth / 2
+      viewport.scrollTop = y * image.clientHeight - viewport.clientHeight / 2
+    }
+  }
+  function clearDialog() {
+    if (pending) {
+      pending.onload = pending.onerror = null
+      pending.removeAttribute('src')
+      pending = null
+    }
+    viewport.replaceChildren()
+    status.textContent = ''
+    zoom.disabled = true
+    setZoom(false)
+  }
   function fillDialog() {
+    clearDialog()
     const link = frames[current].querySelector('a')
-    const image = dialog.querySelector('img')
+    const preview = link.querySelector('img')
+    const image = new Image()
+    image.alt = preview.alt
+    if (preview.crossOrigin) image.crossOrigin = preview.crossOrigin
+    if (preview.currentSrc && preview.currentSrc !== link.href && preview.naturalWidth) {
+      const placeholder = new Image()
+      if (preview.crossOrigin) placeholder.crossOrigin = preview.crossOrigin
+      placeholder.alt = preview.alt
+      placeholder.src = preview.currentSrc
+      viewport.append(placeholder)
+    }
+    status.textContent = '正在加载大图…'
+    pending = image
+    image.onload = () => {
+      pending = null
+      viewport.replaceChildren(image)
+      status.textContent = ''
+      zoom.disabled = false
+    }
+    image.onerror = () => {
+      pending = null
+      status.textContent = viewport.firstChild ? '大图加载失败，当前显示预览图' : '大图加载失败'
+    }
     image.src = link.href
-    image.alt = link.querySelector('img').alt
+  }
+  zoom.onclick = () => setZoom(!viewport.classList.contains('zoomed'))
+  viewport.onclick = event => {
+    if (!zoom.disabled && event.target.matches('img')) setZoom(!viewport.classList.contains('zoomed'), event)
   }
   controls.hidden = frames.length < 2
   controls.querySelector('[data-previous]').onclick = () => show(current - 1)
@@ -74,7 +128,8 @@ if (frames.length) {
     fillDialog()
     dialog.showModal()
   }
-  dialog.querySelector('button').onclick = () => dialog.close()
+  dialog.querySelector('[data-close]').onclick = () => dialog.close()
+  dialog.onclose = () => { if (!dialog.open) clearDialog() }
   document.addEventListener('keydown', event => {
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
     event.preventDefault()
@@ -82,7 +137,7 @@ if (frames.length) {
   })
   let start
   exhibition.addEventListener('touchstart', event => {
-    if (event.touches.length !== 1) { start = undefined; return }
+    if (event.touches.length !== 1 || viewport.classList.contains('zoomed')) { start = undefined; return }
     const {clientX,clientY} = event.touches[0]
     start = [clientX,clientY]
   }, {passive:true})
@@ -94,6 +149,5 @@ if (frames.length) {
     start = undefined
   }, {passive:true})
   show(current, false)
-}
 }
 setupExhibition()

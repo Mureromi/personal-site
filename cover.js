@@ -1,8 +1,7 @@
 (() => {
   const slides = window.mureromiSlides
-  const cover = document.querySelector('#cover')
-  const source = cover.parentElement.querySelector('source')
-  const mobile = matchMedia(source.media)
+  let cover = document.querySelector('#cover')
+  const mobile = matchMedia(cover.parentElement.querySelector('source').media)
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
   const engine = window.glassEngine?.()
   const views = []
@@ -24,23 +23,30 @@
     requested = (requested + offset + slides.length) % slides.length
     const index = requested
     const slide = slides[index]
+    // Decode and display the same responsive image, including its CORS mode.
+    const picture = document.createElement('picture')
+    const source = document.createElement('source')
+    source.media = mobile.media
+    source.srcset = slide.mobile
     const replacement = new Image()
-    replacement.src = mobile.matches ? slide.mobile : slide.full
+    if (cover.crossOrigin) replacement.crossOrigin = cover.crossOrigin
+    replacement.alt = slide.alt
+    replacement.style.setProperty('--cut', slide.cut + '%')
+    picture.append(source,replacement)
+    replacement.src = slide.full
     try { await replacement.decode() } catch { if (sequence === transition) requested = current; return }
     if (sequence !== transition) return
-    if (!reducedMotion.matches) {
-      const old = cover.cloneNode()
-      old.removeAttribute('id')
-      old.src = cover.currentSrc
-      old.setAttribute('aria-hidden', 'true')
-      cover.closest('figure').append(old)
-      old.animate([{opacity:.84},{opacity:0}],{duration:480,fill:'forwards'}).onfinish = () => old.remove()
-    }
+    const previous = cover.parentElement
+    cover.removeAttribute('id')
+    previous.setAttribute('aria-hidden', 'true')
+    replacement.id = 'cover'
+    previous.before(picture)
+    if (reducedMotion.matches) previous.remove()
+    else cover.animate([{opacity:.84},{opacity:0}],{duration:480,fill:'forwards'}).onfinish = () => previous.remove()
     current = index
-    source.srcset = slide.mobile
-    cover.src = slide.full
-    cover.alt = slide.alt
-    cover.style.setProperty('--cut', slide.cut + '%')
+    cover = replacement
+    cover.addEventListener('load', refreshGlass)
+    refreshGlass()
     document.querySelector('#caption').textContent = slide.caption
     document.querySelector('#cover-index').textContent =
       String(index + 1).padStart(2, '0') + ' / ' + String(slides.length).padStart(2, '0')
